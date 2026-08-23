@@ -1,1 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo de Xadrez Completo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
 
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background-color: #2c3e50;
+      color: #ecf0f1;
+    }
+
+    .container {
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    #status {
+      font-size: 1.2rem;
+      margin-bottom: 20px;
+      font-weight: bold;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 60px);
+      grid-template-rows: repeat(8, 60px);
+      border: 4px solid #34495e;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      margin: 0 auto;
+    }
+
+    .square {
+      width: 60px;
+      height: 60px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 40px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .square.white {
+      background-color: #f0d9b5;
+    }
+
+    .square.black {
+      background-color: #b58863;
+    }
+
+    .square.selected {
+      background-color: #7bc043 !important;
+    }
+
+    .square.possible-move {
+      position: relative;
+    }
+
+    .square.possible-move::after {
+      content: '';
+      width: 16px;
+      height: 16px;
+      background-color: rgba(0, 0, 0, 0.25);
+      border-radius: 50%;
+      position: absolute;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Xadrez</h1>
+    <div id="status">Vez das Brancas</div>
+    <div id="board" class="board"></div>
+  </div>
+
+  <script>
+    const boardElement = document.getElementById('board');
+    const statusElement = document.getElementById('status');
+
+    // Mapeamento de peças com símbolos Unicode
+    const PIECES = {
+      'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'p': '♟', // Pretas
+      'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔', 'P': '♙'  // Brancas
+    };
+
+    // Tabuleiro inicial
+    const initialBoard = [
+      ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
+      ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+      ['', '', '', '', '', '', '', ''],
+      ['', '', '', '', '', '', '', ''],
+      ['', '', '', '', '', '', '', ''],
+      ['', '', '', '', '', '', '', ''],
+      ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+      ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R']
+    ];
+
+    let boardState = JSON.parse(JSON.stringify(initialBoard));
+    let currentPlayer = 'white'; // 'white' ou 'black'
+    let selectedSquare = null;
+
+    function isWhitePiece(piece) {
+      return piece !== '' && piece === piece.toUpperCase();
+    }
+
+    function isBlackPiece(piece) {
+      return piece !== '' && piece === piece.toLowerCase();
+    }
+
+    function renderBoard() {
+      boardElement.innerHTML = '';
+      
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const square = document.createElement('div');
+          square.classList.add('square');
+          square.classList.add((r + c) % 2 === 0 ? 'white' : 'black');
+          square.dataset.row = r;
+          square.dataset.col = c;
+
+          const piece = boardState[r][c];
+          if (piece) {
+            square.textContent = PIECES[piece];
+          }
+
+          if (selectedSquare && selectedSquare.row === r && selectedSquare.col === c) {
+            square.classList.add('selected');
+          } else if (selectedSquare && isValidMove(selectedSquare.row, selectedSquare.col, r, c)) {
+            square.classList.add('possible-move');
+          }
+
+          square.addEventListener('click', () => handleSquareClick(r, c));
+          boardElement.appendChild(square);
+        }
+      }
+    }
+
+    function handleSquareClick(row, col) {
+      const piece = boardState[row][col];
+
+      if (selectedSquare) {
+        const fromRow = selectedSquare.row;
+        const fromCol = selectedSquare.col;
+
+        if (fromRow === row && fromCol === col) {
+          selectedSquare = null;
+          renderBoard();
+          return;
+        }
+
+        if (isValidMove(fromRow, fromCol, row, col)) {
+          boardState[row][col] = boardState[fromRow][fromCol];
+          boardState[fromRow][fromCol] = '';
+          selectedSquare = null;
+          
+          currentPlayer = currentPlayer === 'white' ? 'black' : 'white';
+          statusElement.textContent = `Vez das ${currentPlayer === 'white' ? 'Brancas' : 'Pretas'}`;
+          
+          renderBoard();
+          return;
+        }
+      }
+
+      if (piece !== '') {
+        if ((currentPlayer === 'white' && isWhitePiece(piece)) ||
+            (currentPlayer === 'black' && isBlackPiece(piece))) {
+          selectedSquare = { row, col };
+          renderBoard();
+        }
+      }
+    }
+
+    function isValidMove(fromR, fromC, toR, toC) {
+      const target = boardState[toR][toC];
+      const piece = boardState[fromR][fromC];
+
+      // Não pode capturar peças da mesma cor
+      if (currentPlayer === 'white' && isWhitePiece(target)) return false;
+      if (currentPlayer === 'black' && isBlackPiece(target)) return false;
+
+      const isWhite = isWhitePiece(piece);
+      const type = piece.toLowerCase();
+
+      const deltaR = toR - fromR;
+      const deltaC = toC - fromC;
+
+      // --- REGRA DO PEÃO ---
+      if (type === 'p') {
+        const direction = isWhite ? -1 : 1;
+        // Avançar 1 casa
+        if (fromC === toC && toR === fromR + direction && target === '') {
+          return true;
+        }
+        // Avançar 2 casas no primeiro movimento
+        const startRow = isWhite ? 6 : 1;
+        if (fromC === toC && fromR === startRow && toR === fromR + 2 * direction && target === '' && boardState[fromR + direction][fromC] === '') {
+          return true;
+        }
+        // Captura em diagonal
+        if (Math.abs(fromC - toC) === 1 && toR === fromR + direction && target !== '') {
+          return true;
+        }
+        return false;
+      }
+
+      // --- REGRA DA TORRE ---
+      if (type === 'r') {
+        if (fromR !== toR && fromC !== toC) return false;
+        return isPathClear(fromR, fromC, toR, toC);
+      }
+
+      // --- REGRA DO CAVALO ---
+      if (type === 'n') {
+        const absR = Math.abs(deltaR);
+        const absC = Math.abs(deltaC);
+        return (absR === 2 && absC === 1) || (absR === 1 && absC === 2);
+      }
+
+      // --- REGRA DO BISPO ---
+      if (type === 'b') {
+        if (Math.abs(deltaR) !== Math.abs(deltaC)) return false;
+        return isPathClear(fromR, fromC, toR, toC);
+      }
+
+      // --- REGRA DA RAINHA ---
+      if (type === 'q') {
+        if (fromR !== toR && fromC !== toC && Math.abs(deltaR) !== Math.abs(deltaC)) return false;
+        return isPathClear(fromR, fromC, toR, toC);
+      }
+
+      // --- REGRA DO REI ---
+      if (type === 'k') {
+        return Math.abs(deltaR) <= 1 && Math.abs(deltaC) <= 1;
+      }
+
+      return false;
+    }
+
+    // Verifica se o caminho entre duas casas está livre de peças
+    function isPathClear(fromR, fromC, toR, toC) {
+      const stepR = Math.sign(toR - fromR);
+      const stepC = Math.sign(toC - fromC);
+
+      let currR = fromR + stepR;
+      let currC = fromC + stepC;
+
+      while (currR !== toR || currC !== toC) {
+        if (boardState[currR][currC] !== '') {
+          return false; // Caminho bloqueado
+        }
+        currR += stepR;
+        currC += stepC;
+      }
+
+      return true;
+    }
+
+    // Inicializa o jogo
+    renderBoard();
+  </script>
+</body>
+</html>
